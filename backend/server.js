@@ -6,6 +6,10 @@ const requestLogger = require("./middleware/requestLogger");
 const authRoutes = require("./routes/authRoutes");
 const doctorRoutes = require("./routes/doctorRoutes");
 const appointmentRoutes = require("./routes/appointmentRoutes");
+const registerReminderListener = require("./listeners/reminderListener");
+
+// Register event listeners once at startup
+registerReminderListener();
 
 const app = express();
 

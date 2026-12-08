@@ -415,3 +415,110 @@ Doctors seeded into MongoDB Atlas:
 | Cancellation — booked-only guard | ✅ Implemented |
 | Structured DB error handling | ✅ Implemented in server.js |
 | Live Postman API tests | ⏳ Pending manual test run |
+
+---
+
+---
+
+## Task 5 – Caching, Event-Driven Asynchronous Processing and Scaling Analysis
+
+### In-Memory Caching — node-cache
+
+Package: `node-cache` (TTL: 60 seconds, cache key: `doctors:all`)
+
+**How it works:**
+- `GET /api/v1/doctors` — checks cache first
+  - Cache miss → queries MongoDB, stores result, returns `X-Cache: MISS`
+  - Cache hit → returns cached data, returns `X-Cache: HIT`
+- `PATCH /api/v1/doctors/:id` — toggles availability, then calls `cache.del('doctors:all')`
+- Next `GET` after invalidation returns `X-Cache: MISS` with updated data
+
+**Files:**
+- `backend/config/cache.js` — shared NodeCache instance (TTL 60s)
+- `backend/controllers/doctorController.js` — updated with cache logic
+
+---
+
+### Response-Time Measurement Table
+
+| Request | Type | Response Time |
+|---------|------|---------------|
+| GET /doctors (1st) | MISS | ⏳ Pending manual measurement |
+| GET /doctors (2nd) | HIT  | ⏳ Pending manual measurement |
+| GET /doctors (3rd) | HIT  | ⏳ Pending manual measurement |
+| Average MISS | — | ⏳ Pending |
+| Average HIT  | — | ⏳ Pending |
+
+**How to measure manually:**
+1. Start backend: `cd backend && node server.js`
+2. Open Postman → `GET http://localhost:5000/api/v1/doctors`
+3. Check response header `X-Cache` and note the time shown in Postman
+4. Send the same request 2 more times — subsequent requests will show `HIT` and be faster
+5. Record all 3 MISS and 3 HIT times and fill in the table above
+
+**Interpretation:** HIT responses are faster than MISS responses because they are served directly from in-process memory without a MongoDB round-trip.
+
+---
+
+### Event-Driven Background Processing
+
+**Files:**
+- `backend/events/appointmentEvents.js` — custom `AppointmentEvents` class extending `EventEmitter`, exports one shared instance
+- `backend/listeners/reminderListener.js` — listens for `appointment-booked`, simulates 2-second SMS delay, logs `[REMINDER] start` and `[REMINDER] done` with timestamps
+
+**Integration:**
+- `registerReminderListener()` is called once in `server.js` at startup
+- `POST /api/v1/appointments` emits `appointment-booked` **after** `res.status(201).json(...)` — HTTP response is sent immediately without waiting for the reminder
+- Listener errors are caught and logged without crashing the server
+
+**Expected terminal output after booking:**
+```
+[POST] /api/v1/appointments 201 45ms          ← requestLogger (before reminder done)
+[REMINDER] start  | 2025-01-01T10:00:00.000Z | Appt: MS17234... | Dr. Aisha Patel | 2025-08-15 09:00
+[REMINDER] done   | 2025-01-01T10:00:02.003Z | Appt: MS17234...  ← ~2 seconds later
+```
+
+---
+
+### Scaling Analysis
+
+**What happens when MediSlot runs on 3 backend instances behind a load balancer?**
+
+- **node-cache** is in-process memory — each instance has its own separate cache. A PATCH on instance 1 invalidates only instance 1's cache; instances 2 and 3 still serve stale data. Fix: replace with a shared external cache such as Redis.
+
+- **EventEmitter** is also in-process — an event emitted on instance 1 is only heard by instance 1's listener. Instances 2 and 3 never fire the reminder. Fix: use a message broker such as Redis Pub/Sub, RabbitMQ, or AWS SQS so all instances receive events.
+
+- **Appointment slot-clash** — two patients booking the same slot simultaneously on different instances can both pass the duplicate check before either write completes, causing a double booking. Fix: use a MongoDB unique compound index on `{ doctorId, date, timeSlot }` (already in place) so the database rejects the second insert with a duplicate-key error (409), making the check atomic at the DB level regardless of how many instances are running. This is the stateless service design principle — business rules enforced at the shared data layer, not in instance memory.
+
+---
+
+### Task 5 Files Created / Modified
+
+| File | Change |
+|---|---|
+| `backend/config/cache.js` | New — shared NodeCache instance, TTL 60s |
+| `backend/events/appointmentEvents.js` | New — AppointmentEvents extends EventEmitter |
+| `backend/listeners/reminderListener.js` | New — appointment-booked listener, 2s simulated SMS |
+| `backend/controllers/doctorController.js` | Modified — X-Cache header, cache.get/set/del |
+| `backend/controllers/appointmentController.js` | Modified — emits appointment-booked after res.json |
+| `backend/server.js` | Modified — registerReminderListener() at startup |
+| `backend/package.json` | Modified — node-cache added to dependencies |
+| `README.md` | Updated — Task 5 section added |
+
+---
+
+### Verification Status (Task 5)
+
+| Check | Status |
+|-------|--------|
+| node-cache installed | ✅ |
+| X-Cache MISS on first GET /doctors | ✅ Implemented |
+| X-Cache HIT on subsequent GET /doctors | ✅ Implemented |
+| Cache invalidated on PATCH /doctors/:id | ✅ Implemented |
+| AppointmentEvents class created | ✅ |
+| reminderListener registered once at startup | ✅ |
+| appointment-booked emitted after res.json (non-blocking) | ✅ |
+| Listener errors caught without server crash | ✅ |
+| All file syntax verified | ✅ `node --check` passed |
+| Response-time measurements | ⏳ Pending manual Postman test |
+| Live reminder log evidence | ⏳ Pending manual server run |

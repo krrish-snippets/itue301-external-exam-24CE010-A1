@@ -1,5 +1,6 @@
 const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
+const appointmentEvents = require("../events/appointmentEvents");
 
 // Forward-only status transition map
 const NEXT_STATUS = {
@@ -64,7 +65,16 @@ async function createAppointment(req, res, next) {
       fee,
     });
 
+    // Respond immediately — do not await the reminder
     res.status(201).json({ success: true, appointment });
+
+    // Emit event after response is sent — listener runs asynchronously
+    appointmentEvents.emit("appointment-booked", {
+      appointmentNo,
+      doctorName: doctor.name,
+      date: appointmentDate.toISOString().split("T")[0],
+      timeSlot,
+    });
   } catch (err) {
     next(err);
   }
