@@ -195,3 +195,116 @@ dist/assets/index-CW4cTR8o.js        269.58 kB │ gzip: 85.54 kB
 | `frontend/src/pages/BookAppointmentPage.jsx` | Rewritten — API doctor fetch, POST booking |
 | `frontend/src/pages/BookAppointmentPage.css` | Modified — loading/disabled styles |
 | `README.md` | Updated — Task 2 docs added |
+
+---
+
+---
+
+## Task 3 – Express REST API, Middleware Pipeline and JWT Authentication
+
+### Backend Setup
+
+```bash
+cd backend
+npm install
+npm start
+```
+
+Server runs on **http://localhost:5000** by default.
+
+### Environment Variables
+
+Create `backend/.env` (never committed — see `.env.example`):
+
+```
+PORT=5000
+MONGO_URI=mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/<dbname>?appName=Cluster0
+JWT_SECRET=your_jwt_secret_here
+```
+
+### MongoDB
+
+- Database: MongoDB Atlas (Mongoose)
+- Connection confirmed working: `ac-4kc1hz6-shard-00-02.c0rieey.mongodb.net`
+- `serverSelectionTimeoutMS: 8000` set to fail fast if unreachable
+
+---
+
+### REST API Endpoints
+
+Base URL: `/api/v1`
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/auth/register` | Public | Register patient (role always forced to `patient`) |
+| POST | `/auth/login` | Public | Login, returns JWT (1h expiry) |
+| GET | `/doctors` | Public | List all doctors with fees |
+| PATCH | `/doctors/:id` | Doctor | Toggle doctor `isAvailable` |
+| POST | `/appointments` | Patient | Create appointment |
+| GET | `/appointments/my` | Patient | Get own appointments |
+| PATCH | `/appointments/:id/cancel` | Owner | Cancel a booked appointment |
+| PATCH | `/appointments/:id/status` | Doctor | Update appointment status |
+
+---
+
+### Middleware
+
+| File | Purpose |
+|------|---------|
+| `requestLogger.js` | Logs `[METHOD] [PATH] [STATUS] [ms]` via `res.on('finish')` |
+| `authGuard.js` | Verifies Bearer JWT, attaches `req.user = { id, role }`, returns 401 on failure |
+| `authorize.js` | Role-based access factory — returns 403 if role not permitted |
+| `validateAppointment.js` | Validates doctorId (ObjectId), date (not past), timeSlot (enum), visitType (enum) before any DB call |
+
+---
+
+### Richardson Maturity Model
+
+This API achieves **RMM Level 2**.
+
+It uses HTTP verbs correctly (GET, POST, PATCH) and resource-based URIs (`/doctors`, `/appointments/:id/cancel`). It does not implement hypermedia controls (HATEOAS), which would be required for Level 3.
+
+---
+
+### Backend Files
+
+```
+backend/
+├── config/db.js
+├── controllers/
+│   ├── authController.js
+│   ├── doctorController.js
+│   └── appointmentController.js
+├── middleware/
+│   ├── requestLogger.js
+│   ├── authGuard.js
+│   ├── authorize.js
+│   └── validateAppointment.js
+├── models/
+│   ├── User.js
+│   ├── Doctor.js
+│   └── Appointment.js
+├── routes/
+│   ├── authRoutes.js
+│   ├── doctorRoutes.js
+│   └── appointmentRoutes.js
+├── .env.example
+├── .gitignore
+├── package.json
+└── server.js
+```
+
+---
+
+### Verification Status
+
+| Check | Status |
+|-------|--------|
+| Frontend `npm run build` | ✅ Passes — 39 modules, 0 errors |
+| MongoDB Atlas connection | ✅ Confirmed — `mongoose.connect()` resolves successfully |
+| Server startup on port 5000 | ✅ Code verified — stale process conflict resolved (port was held by previous node.exe PID 8232) |
+| Register / Login / JWT endpoints | ⏳ Pending live Postman test — implementation complete |
+| Protected route rejection (401/403) | ⏳ Pending live test |
+| Appointment CRUD endpoints | ⏳ Pending live test |
+| `.env` excluded from Git | ✅ Confirmed via `git ls-files` |
+| `node_modules` excluded from Git | ✅ Confirmed via `git ls-files` |
