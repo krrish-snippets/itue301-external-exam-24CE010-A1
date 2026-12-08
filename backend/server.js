@@ -14,7 +14,10 @@ registerReminderListener();
 const app = express();
 
 // Global middleware
-app.use(cors({ origin: process.env.CLIENT_URL || "*" }));
+app.use(cors({
+  origin: process.env.CLIENT_URL || "*",
+  exposedHeaders: ["X-Cache"],
+}));
 app.use(express.json());
 app.use(requestLogger);
 
