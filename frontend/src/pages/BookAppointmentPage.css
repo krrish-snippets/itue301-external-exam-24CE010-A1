@@ -1,0 +1,118 @@
+.book-container {
+  min-height: calc(100vh - 56px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 2rem 1rem;
+  background: #f0f4ff;
+}
+
+.book-card {
+  background: #fff;
+  padding: 2rem;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+  width: 100%;
+  max-width: 480px;
+}
+
+.book-card h2 {
+  margin: 0 0 1.5rem;
+  color: #1a73e8;
+  font-size: 1.4rem;
+}
+
+.book-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.book-form label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #444;
+  margin-top: 0.6rem;
+}
+
+.book-form input[type="date"],
+.book-form select {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.book-form input:focus,
+.book-form select:focus {
+  border-color: #1a73e8;
+}
+
+.visit-type-group {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 0.25rem;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: #333;
+}
+
+.fee-display {
+  margin-top: 0.75rem;
+  background: #e8f5e9;
+  border: 1px solid #a5d6a7;
+  border-radius: 6px;
+  padding: 0.6rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  color: #2e7d32;
+}
+
+.fee-display strong {
+  font-size: 1.1rem;
+}
+
+.fee-note {
+  font-size: 0.78rem;
+  color: #555;
+}
+
+.form-error {
+  color: #d32f2f;
+  font-size: 0.85rem;
+}
+
+.form-success {
+  color: #2e7d32;
+  font-size: 0.88rem;
+  background: #f1f8e9;
+  padding: 0.5rem 0.75rem;
+  border-radius: 5px;
+}
+
+.submit-btn {
+  margin-top: 1rem;
+  background: #1a73e8;
+  color: #fff;
+  border: none;
+  padding: 0.7rem;
+  border-radius: 5px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.submit-btn:hover {
+  background: #1558b0;
+}

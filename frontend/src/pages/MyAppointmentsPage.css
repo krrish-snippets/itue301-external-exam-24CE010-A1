@@ -1,0 +1,39 @@
+.my-appts-container {
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.my-appts-container h2 {
+  color: #1a73e8;
+  margin-bottom: 1.5rem;
+  font-size: 1.4rem;
+}
+
+.appts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 1rem;
+  color: #777;
+}
+
+.empty-icon {
+  font-size: 3rem;
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.empty-state p {
+  margin: 0.25rem 0;
+  font-size: 1rem;
+}
+
+.empty-sub {
+  font-size: 0.88rem;
+  color: #aaa;
+}
