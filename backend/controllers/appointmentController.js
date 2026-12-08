@@ -1,29 +1,64 @@
 const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
 
+// Forward-only status transition map
+const NEXT_STATUS = {
+  "booked":          "checked-in",
+  "checked-in":      "in-consultation",
+  "in-consultation": "completed",
+};
+
+function toMidnightUTC(dateStr) {
+  const d = new Date(dateStr);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+function generateAppointmentNo() {
+  const ts = Date.now();
+  const rand = Math.floor(Math.random() * 900) + 100; // 3 digits
+  return `MS${ts}${rand}`;
+}
+
 async function createAppointment(req, res, next) {
   try {
     const { doctorId, date, timeSlot, visitType } = req.body;
 
+    // 1. Doctor exists and is available
     const doctor = await Doctor.findById(doctorId);
     if (!doctor) {
-      return res.status(404).json({ success: false, message: "Doctor not found" });
+      return res.status(400).json({ success: false, message: "Doctor not found" });
+    }
+    if (!doctor.isAvailable) {
+      return res.status(400).json({ success: false, message: "Doctor is not available" });
     }
 
-    // Basic fee calculation — detailed rules in Task 4
+    // 2. Normalise date to midnight UTC
+    const appointmentDate = toMidnightUTC(date);
+
+    // 3. Duplicate slot check — same doctor, date, timeSlot, non-cancelled
+    const conflict = await Appointment.findOne({
+      doctorId,
+      date: appointmentDate,
+      timeSlot,
+      status: { $ne: "cancelled" },
+    });
+    if (conflict) {
+      return res.status(409).json({ success: false, message: "This time slot is already booked" });
+    }
+
+    // 4. Server-side fee — ignore any client-supplied fee
     const fee = visitType === "video"
       ? Math.round(doctor.consultationFee * 0.8)
       : doctor.consultationFee;
 
-    // Simple sequential appointment number — compound duplicate check in Task 4
-    const count = await Appointment.countDocuments();
-    const appointmentNo = count + 1;
+    // 5. Unique appointment number
+    const appointmentNo = generateAppointmentNo();
 
     const appointment = await Appointment.create({
       appointmentNo,
       patientId: req.user.id,
       doctorId,
-      date,
+      date: appointmentDate,
       timeSlot,
       visitType,
       fee,
@@ -38,10 +73,9 @@ async function createAppointment(req, res, next) {
 async function getMyAppointments(req, res, next) {
   try {
     const appointments = await Appointment.find({ patientId: req.user.id })
-      .populate("doctorId", "name specialty consultationFee")
-      .sort({ createdAt: -1 });
+      .populate("doctorId", "name specialization")
+      .sort({ date: -1 });
 
-    // Flatten doctorName for AppointmentCard compatibility
     const result = appointments.map((a) => {
       const obj = a.toObject();
       obj.doctorName = obj.doctorId?.name || "Unknown";
@@ -61,7 +95,6 @@ async function cancelAppointment(req, res, next) {
       return res.status(404).json({ success: false, message: "Appointment not found" });
     }
 
-    // Ownership check
     if (appointment.patientId.toString() !== req.user.id) {
       return res.status(403).json({ success: false, message: "Not your appointment" });
     }
@@ -82,21 +115,22 @@ async function cancelAppointment(req, res, next) {
 async function updateStatus(req, res, next) {
   try {
     const { status } = req.body;
-    const VALID = ["booked", "checked-in", "in-consultation", "completed", "cancelled"];
 
-    if (!status || !VALID.includes(status)) {
-      return res.status(400).json({ success: false, message: "Invalid status value" });
-    }
-
-    const appointment = await Appointment.findByIdAndUpdate(
-      req.params.id,
-      { status },
-      { new: true }
-    );
-
+    const appointment = await Appointment.findById(req.params.id);
     if (!appointment) {
       return res.status(404).json({ success: false, message: "Appointment not found" });
     }
+
+    const allowed = NEXT_STATUS[appointment.status];
+    if (!allowed || status !== allowed) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot transition from '${appointment.status}' to '${status}'. Expected next: '${allowed || "none"}'`,
+      });
+    }
+
+    appointment.status = status;
+    await appointment.save();
 
     res.json({ success: true, appointment });
   } catch (err) {

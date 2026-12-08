@@ -5,16 +5,20 @@ const VALID_STATUSES = ["booked","checked-in","in-consultation","completed","can
 
 const appointmentSchema = new mongoose.Schema(
   {
-    appointmentNo: { type: Number },
+    appointmentNo: { type: String, required: true, unique: true },
     patientId:     { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     doctorId:      { type: mongoose.Schema.Types.ObjectId, ref: "Doctor", required: true },
-    date:          { type: String, required: true },
+    date:          { type: Date, required: true },
     timeSlot:      { type: String, enum: VALID_SLOTS, required: true },
-    visitType:     { type: String, enum: ["in-person", "video"], required: true },
+    visitType:     { type: String, enum: ["in-person", "video"], default: "in-person", required: true },
+    fee:           { type: Number, min: 0 },
     status:        { type: String, enum: VALID_STATUSES, default: "booked" },
-    fee:           { type: Number },
   },
   { timestamps: true }
 );
+
+// Compound indexes
+appointmentSchema.index({ doctorId: 1, date: 1, timeSlot: 1 });
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model("Appointment", appointmentSchema);

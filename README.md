@@ -296,7 +296,7 @@ backend/
 
 ---
 
-### Verification Status
+### Verification Status (Task 3)
 
 | Check | Status |
 |-------|--------|
@@ -308,3 +308,110 @@ backend/
 | Appointment CRUD endpoints | ⏳ Pending live test |
 | `.env` excluded from Git | ✅ Confirmed via `git ls-files` |
 | `node_modules` excluded from Git | ✅ Confirmed via `git ls-files` |
+
+---
+
+---
+
+## Task 4 – MongoDB + Mongoose Schema Design, Validation and Business Rules
+
+### Schema Changes
+
+**User** (`models/User.js`)
+- `password` now has `select: false` — never returned in queries unless explicitly requested with `.select('+password')`
+- `phone` validated against `/^\d{10}$/` pattern
+- `role` enum extended to `["patient", "doctor", "admin"]`
+
+**Doctor** (`models/Doctor.js`)
+- `specialty` renamed to `specialization`
+- `consultationFee` has `min: 100, max: 5000` validators
+
+**Appointment** (`models/Appointment.js`)
+- `date` changed from `String` to `Date` — stored at midnight UTC
+- `appointmentNo` changed to `String`, `unique: true`, format `MS<timestamp><3-random-digits>`
+- `fee` has `min: 0`
+- Two compound indexes:
+  - `{ doctorId: 1, date: 1, timeSlot: 1 }` — used for duplicate-slot detection
+  - `{ patientId: 1, date: -1 }` — used for patient appointment queries
+
+---
+
+### Appointment Booking Business Rules
+
+`POST /api/v1/appointments`:
+1. Returns 400 if doctor not found or `isAvailable === false`
+2. Returns 409 if same doctor + date + timeSlot already has a non-cancelled appointment
+3. Fee calculated server-side — client-supplied fee ignored:
+   - In-person: 100% of `consultationFee`
+   - Video: `Math.round(consultationFee * 0.8)`
+4. `appointmentNo` generated as `MS` + `Date.now()` + 3 random digits
+5. Date normalised to midnight UTC before save and duplicate check
+
+---
+
+### Status Transition Rules
+
+`PATCH /api/v1/appointments/:id/status` — forward-only:
+
+```
+booked → checked-in → in-consultation → completed
+```
+
+Any backward, skipped, or invalid transition returns HTTP 400 with a message showing the expected next status.
+
+---
+
+### Cancellation
+
+`PATCH /api/v1/appointments/:id/cancel`:
+- Only allowed when `status === "booked"` — returns 400 otherwise
+- Cancelled slot becomes available for rebooking (duplicate check excludes `cancelled` status)
+
+---
+
+### Database Error Handling (`server.js`)
+
+| Error type | HTTP status | Response |
+|---|---|---|
+| Mongoose `ValidationError` | 400 | All field messages joined |
+| Duplicate key (`code 11000`) | 409 | Field name in message |
+| `CastError` (bad ObjectId) | 400 | Path name in message |
+| Other | 500 | Generic message, no stack trace |
+
+---
+
+### Seed Data
+
+Run once (idempotent — skips existing records):
+
+```bash
+cd backend
+npm run seed
+```
+
+Doctors seeded into MongoDB Atlas:
+
+| Name | Specialization | Fee | Available |
+|---|---|---|---|
+| Dr. Aisha Patel | General Physician | ₹500 | ✅ |
+| Dr. Rohan Mehta | Cardiologist | ₹800 | ✅ |
+| Dr. Sunita Rao | Dermatologist | ₹600 | ❌ |
+| Dr. Vikram Nair | Orthopedic | ₹700 | ✅ |
+
+---
+
+### Verification Status (Task 4)
+
+| Check | Status |
+|-------|--------|
+| User schema — phone regex, select:false, admin role | ✅ Implemented and syntax-verified |
+| Doctor schema — specialization, fee min/max | ✅ Implemented and syntax-verified |
+| Appointment schema — Date type, unique appointmentNo, compound indexes | ✅ Implemented and syntax-verified |
+| Seed script — 4 doctors inserted into MongoDB Atlas | ✅ Confirmed — `node seed.js` ran successfully |
+| Doctor availability check (400) | ✅ Implemented |
+| Duplicate slot check (409) | ✅ Implemented |
+| Server-side fee calculation | ✅ Implemented |
+| Forward-only status transitions | ✅ Implemented |
+| Cancellation — booked-only guard | ✅ Implemented |
+| Structured DB error handling | ✅ Implemented in server.js |
+| Live Postman API tests | ⏳ Pending manual test run |
