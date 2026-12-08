@@ -101,6 +101,12 @@
   border-radius: 5px;
 }
 
+.book-loading {
+  color: #555;
+  font-size: 0.95rem;
+  padding: 0.5rem 0;
+}
+
 .submit-btn {
   margin-top: 1rem;
   background: #1a73e8;
@@ -115,4 +121,9 @@
 
 .submit-btn:hover {
   background: #1558b0;
+}
+
+.submit-btn:disabled {
+  background: #90b8f0;
+  cursor: not-allowed;
 }

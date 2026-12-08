@@ -17,6 +17,7 @@ function formatDate(dateStr) {
 }
 
 export default function AppointmentCard({
+  _id,
   appointmentNo,
   doctorName,
   date,
@@ -56,7 +57,7 @@ export default function AppointmentCard({
       {status === "booked" && (
         <button
           className="cancel-btn"
-          onClick={() => onCancel(appointmentNo)}
+          onClick={() => onCancel(_id)}
         >
           Cancel Appointment
         </button>
